@@ -425,9 +425,9 @@ function renderInventoryTable(products) {
                 <td>${statusBadge}</td>
                 <td>
                     <div class="action-btn-group">
-                        <button class="btn-sm btn-stock" onclick="openStockMovementModal(${p.product_id}, '${escapeQuote(p.product_name)}')">📦 Movement</button>
-                        <button class="btn-sm btn-edit" onclick="openEditProductModal(${p.product_id})">✏️ Edit</button>
-                        ${p.product_status === 'Active' ? `<button class="btn-sm btn-discontinue" onclick="discontinueProduct(${p.product_id})">⛔ Discontinue</button>` : ''}
+                        <button class="btn-sm btn-stock" onclick="openStockMovementModal(${p.product_id}, '${escapeQuote(p.product_name)}')"> Movement</button>
+                        <button class="btn-sm btn-edit" onclick="openEditProductModal(${p.product_id})"> Edit</button>
+                        ${p.product_status === 'Active' ? `<button class="btn-sm btn-discontinue" onclick="discontinueProduct(${p.product_id})"> Discontinue</button>` : ''}
                     </div>
                 </td>
             </tr>
