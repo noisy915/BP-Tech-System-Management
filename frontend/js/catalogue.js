@@ -478,7 +478,7 @@ function createProductCard(product) {
                 ${stockBadgeHTML}
             </div>
             <div class="card-action-buttons">
-                <button type="button" class="btn-add-cart" ${isOutOfStock ? "disabled" : ""} onclick="handleAddToCart(${product.product_id}, false)">
+                <button type="button" class="btn-add-cart" ${isOutOfStock ? "disabled" : ""} onclick="handleAddToCart(${product.product_id}, true)">
                      Add to Cart
                 </button>
                 <button type="button" class="btn-buy-now" ${isOutOfStock ? "disabled" : ""} onclick="handleAddToCart(${product.product_id}, true)">
