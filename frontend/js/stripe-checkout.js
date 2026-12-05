@@ -23,6 +23,12 @@ const STRIPE_APPEARANCE = {
 };
 
 async function openStripeCheckout() {
+    const cart = typeof getCart === "function" ? getCart() : [];
+    if (!cart || cart.length === 0) {
+        alert("Your cart is empty! Please add items before paying with Stripe.");
+        return;
+    }
+
     const modal = document.getElementById("stripeCheckoutModal");
     const container = document.getElementById("checkout-form");
     const errorEl = document.getElementById("stripeCheckoutError");
@@ -42,9 +48,14 @@ async function openStripeCheckout() {
 
     try {
         const apiBase = typeof CONFIG !== "undefined" ? CONFIG.API_BASE_URL : "http://127.0.0.1:8000/api";
+        const items = cart.map((item) => ({
+            product_id: item.product_id,
+            quantity: item.quantity,
+        }));
         const response = await fetch(`${apiBase}/create-checkout-session`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ items }),
         });
         const data = await response.json();
 
