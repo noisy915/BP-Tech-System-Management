@@ -1,0 +1,95 @@
+/**
+ * BP Tech Inventory Management System
+ * Stripe Embedded Checkout (Checkout Form SDK - Dahlia)
+ */
+
+let activeCheckoutInstance = null;
+
+const STRIPE_APPEARANCE = {
+    theme: "night",
+    labels: "above",
+    inputs: "spaced",
+    variables: {
+        borderRadius: "4px",
+        colorBackground: "#ffffff",
+        colorDanger: "#df1b41",
+        colorPrimary: "#2d70b4",
+        colorSuccess: "#00c853",
+        colorText: "#30313d",
+        fontFamily: "Noto Sans",
+        fontSizeBase: "16px",
+        spacingUnit: "4px",
+    },
+};
+
+async function openStripeCheckout() {
+    const modal = document.getElementById("stripeCheckoutModal");
+    const container = document.getElementById("checkout-form");
+    const errorEl = document.getElementById("stripeCheckoutError");
+    if (!modal || !container) return;
+
+    if (typeof toggleCartDrawer === "function") {
+        const drawer = document.getElementById("cartDrawer");
+        if (drawer && drawer.classList.contains("open")) {
+            toggleCartDrawer();
+        }
+    }
+
+    errorEl.style.display = "none";
+    errorEl.textContent = "";
+    container.innerHTML = `<p style="color: #9ca3af;">Loading Stripe Checkout...</p>`;
+    modal.style.display = "flex";
+
+    try {
+        const apiBase = typeof CONFIG !== "undefined" ? CONFIG.API_BASE_URL : "http://127.0.0.1:8000/api";
+        const response = await fetch(`${apiBase}/create-checkout-session`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Failed to initialize Stripe Checkout session.");
+        }
+
+        const publishableKey = data.publishable_key || "<your-publishable-key>";
+        const stripe = Stripe(publishableKey);
+
+        if (activeCheckoutInstance && typeof activeCheckoutInstance.destroy === "function") {
+            activeCheckoutInstance.destroy();
+        }
+
+        container.innerHTML = "";
+        const checkout = stripe.initCheckoutFormSdk({
+            clientSecret: data.client_secret,
+            appearance: STRIPE_APPEARANCE,
+        });
+        activeCheckoutInstance = checkout;
+
+        const form = checkout.createForm({ layout: "expanded" });
+        form.mount("#checkout-form");
+
+        const loadActionsResult = await checkout.loadActions();
+        if (loadActionsResult.type === "success") {
+            form.on("confirm", async (event) => {
+                try {
+                    await loadActionsResult.actions.confirm({ formConfirmEvent: event });
+                } catch (error) {
+                    console.error("Payment confirmation error:", error);
+                    errorEl.textContent = error.message || "Payment confirmation failed.";
+                    errorEl.style.display = "block";
+                }
+            });
+        }
+    } catch (err) {
+        console.error("Stripe Checkout init error:", err);
+        container.innerHTML = "";
+        errorEl.textContent = err.message || "Unable to load Stripe Checkout.";
+        errorEl.style.display = "block";
+    }
+}
+
+function closeStripeCheckout() {
+    const modal = document.getElementById("stripeCheckoutModal");
+    if (modal) modal.style.display = "none";
+}

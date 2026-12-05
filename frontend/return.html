@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Status | BP Tech</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body style="display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px;">
+    <div style="background: #111827; border: 1px solid #374151; border-radius: 12px; padding: 32px; max-width: 480px; width: 100%; text-align: center;">
+        <h2 id="statusTitle" style="color: #fff; margin-bottom: 12px;">Checking payment status...</h2>
+        <p id="statusMessage" style="color: #9ca3af; margin-bottom: 24px;">Please wait while we verify your Stripe Checkout session.</p>
+        <a href="index.html" class="btn-primary" style="display: inline-block; text-decoration: none;">Return to Store</a>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script>
+        (async function checkStatus() {
+            const params = new URLSearchParams(window.location.search);
+            const sessionId = params.get("session_id");
+            const titleEl = document.getElementById("statusTitle");
+            const msgEl = document.getElementById("statusMessage");
+
+            if (!sessionId) {
+                titleEl.textContent = "No Checkout Session Found";
+                msgEl.textContent = "Missing session_id in URL.";
+                return;
+            }
+
+            try {
+                const apiBase = typeof CONFIG !== "undefined" ? CONFIG.API_BASE_URL : "http://127.0.0.1:8000/api";
+                const res = await fetch(`${apiBase}/checkout-session/${encodeURIComponent(sessionId)}`);
+                const data = await res.json();
+
+                if (!res.ok) throw new Error(data.detail || "Unable to verify session.");
+
+                if (data.status === "complete" || data.payment_status === "paid") {
+                    titleEl.textContent = "Payment Successful!";
+                    msgEl.textContent = data.customer_email
+                        ? `Thank you! A confirmation has been sent to ${data.customer_email}.`
+                        : "Thank you for your purchase at BP Tech!";
+                    try { localStorage.removeItem("bp_tech_cart"); } catch (e) {}
+                } else {
+                    titleEl.textContent = `Payment Status: ${data.status}`;
+                    msgEl.textContent = "Your payment was not completed. You can return to the store and try again.";
+                }
+            } catch (err) {
+                titleEl.textContent = "Verification Error";
+                msgEl.textContent = err.message;
+            }
+        })();
+    </script>
+</body>
+
+</html>
