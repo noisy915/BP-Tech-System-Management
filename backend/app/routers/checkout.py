@@ -124,8 +124,9 @@ def get_checkout_session_status(session_id: str, db: Session = Depends(get_db)):
                 .filter(StockMovement.remarks.contains(session_id))
                 .first()
             )
-            if not already_logged and session.metadata and session.metadata.get("items"):
-                purchased_items = json.loads(session.metadata["items"])
+            metadata_dict = session.metadata.to_dict() if session.metadata else {}
+            if not already_logged and metadata_dict.get("items"):
+                purchased_items = json.loads(metadata_dict["items"])
                 for item in purchased_items:
                     inv = (
                         db.query(Inventory)
