@@ -85,14 +85,23 @@ async function openStripeCheckout() {
         const loadActionsResult = await checkout.loadActions();
         if (loadActionsResult.type === "success") {
             form.on("confirm", async (event) => {
+                errorEl.style.display = "none";
+                errorEl.textContent = "";
                 try {
-                    await loadActionsResult.actions.confirm({ formConfirmEvent: event });
+                    const result = await loadActionsResult.actions.confirm({ formConfirmEvent: event });
+                    if (result && result.type === "error" && result.error) {
+                        errorEl.textContent = result.error.message || "Payment could not be confirmed.";
+                        errorEl.style.display = "block";
+                    }
                 } catch (error) {
                     console.error("Payment confirmation error:", error);
                     errorEl.textContent = error.message || "Payment confirmation failed.";
                     errorEl.style.display = "block";
                 }
             });
+        } else if (loadActionsResult.type === "error") {
+            errorEl.textContent = loadActionsResult.error?.message || "Unable to load checkout actions.";
+            errorEl.style.display = "block";
         }
     } catch (err) {
         console.error("Stripe Checkout init error:", err);

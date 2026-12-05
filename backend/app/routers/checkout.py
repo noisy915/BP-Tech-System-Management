@@ -4,6 +4,7 @@ Stripe Embedded Checkout Router
 """
 
 from typing import List
+import json
 import stripe
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -13,6 +14,7 @@ from app.config import STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, DOMAIN
 from app.database import get_db
 from app.models.product import Product
 from app.models.inventory import Inventory
+from app.models.stock_movement import StockMovement
 
 stripe.api_key = STRIPE_SECRET_KEY
 stripe.api_version = "2026-03-25.dahlia"
@@ -91,6 +93,11 @@ def create_checkout_session(payload: CreateCheckoutSessionRequest, db: Session =
         "integration_identifier": "custom_embedded_web_0001",
         "return_url": f"{DOMAIN}/return.html?session_id={{CHECKOUT_SESSION_ID}}",
         "line_items": line_items,
+        "metadata": {
+            "items": json.dumps(
+                [{"product_id": i.product_id, "quantity": i.quantity} for i in payload.items]
+            )
+        },
     }
 
     if mode == "subscription":
@@ -107,14 +114,41 @@ def create_checkout_session(payload: CreateCheckoutSessionRequest, db: Session =
 
 
 @router.get("/checkout-session/{session_id}")
-def get_checkout_session_status(session_id: str):
-    """Retrieve Checkout Session status for the return page."""
+def get_checkout_session_status(session_id: str, db: Session = Depends(get_db)):
+    """Retrieve Checkout Session status and deduct stock once payment is confirmed."""
     try:
         session = stripe.checkout.Session.retrieve(session_id)
+        if session.payment_status == "paid" or session.status == "complete":
+            already_logged = (
+                db.query(StockMovement)
+                .filter(StockMovement.remarks.contains(session_id))
+                .first()
+            )
+            if not already_logged and session.metadata and session.metadata.get("items"):
+                purchased_items = json.loads(session.metadata["items"])
+                for item in purchased_items:
+                    inv = (
+                        db.query(Inventory)
+                        .filter(Inventory.product_id == item["product_id"])
+                        .first()
+                    )
+                    if inv:
+                        inv.quantity_available = max(0, inv.quantity_available - item["quantity"])
+                    db.add(
+                        StockMovement(
+                            product_id=item["product_id"],
+                            movement_type="OUT",
+                            quantity=item["quantity"],
+                            remarks=f"Stripe Checkout {session_id}",
+                        )
+                    )
+                db.commit()
+
         return {
             "status": session.status,
             "payment_status": session.payment_status,
             "customer_email": session.customer_details.email if session.customer_details else None,
         }
     except Exception as e:
+        db.rollback()
         raise HTTPException(status_code=400, detail=str(e))
