@@ -6,10 +6,27 @@
 
 const auth = {
     /**
-     * Check if administrator is logged in
+     * Check if running from local file:// preview (only allow offline demo there)
+     */
+    isFilePreview() {
+        return window.location.protocol === "file:";
+    },
+
+    /**
+     * Check if administrator is logged in with a valid session
      */
     isAuthenticated() {
-        return !!localStorage.getItem(CONFIG.AUTH_TOKEN_KEY);
+        const token = localStorage.getItem(CONFIG.AUTH_TOKEN_KEY);
+        if (!token) return false;
+
+        // Never treat an offline demo token as authenticated on a live HTTP(S) deployment
+        if (!this.isFilePreview() && (token === "bp_tech_demo_token" || localStorage.getItem("bp_tech_offline_mode") === "true")) {
+            localStorage.removeItem(CONFIG.AUTH_TOKEN_KEY);
+            localStorage.removeItem(CONFIG.AUTH_USER_KEY);
+            localStorage.removeItem("bp_tech_offline_mode");
+            return false;
+        }
+        return true;
     },
 
     /**
@@ -88,8 +105,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     err.name === "TypeError";
 
                 if (isNetworkError) {
-                    // Check default admin demo credentials
-                    if (username === "admin" && password === "admin123") {
+                    // Only allow offline demo login when previewing locally via file://
+                    if (auth.isFilePreview() && username === "admin" && password === "admin123") {
                         localStorage.setItem(CONFIG.AUTH_TOKEN_KEY, "bp_tech_demo_token");
                         localStorage.setItem(CONFIG.AUTH_USER_KEY, "admin");
                         localStorage.setItem("bp_tech_offline_mode", "true");
@@ -98,12 +115,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
 
                     loginAlert.innerHTML = `
-                        <strong>⚠️ Backend Server Offline:</strong><br>
-                        Cannot connect to <code>${CONFIG.API_BASE_URL}</code>.<br><br>
-                        <strong>To connect live database:</strong><br>
-                        Run <code>uvicorn main:app --reload</code> in the <code>backend/</code> folder.<br><br>
-                        <strong>To preview offline:</strong><br>
-                        Sign in with Username: <strong>admin</strong> | Password: <strong>admin123</strong>
+                        <strong>Cannot reach backend server</strong><br>
+                        Unable to connect to <code>${CONFIG.API_BASE_URL}</code>.<br>
+                        If this is hosted on Render, the server may still be waking up — please wait a few seconds and try signing in again.
                     `;
                     loginAlert.style.display = "block";
                 } else {

@@ -359,6 +359,17 @@ async function refreshAllData() {
         allProducts = await api.getProducts({ include_discontinued: true });
         localStorage.removeItem("bp_tech_offline_mode");
     } catch (err) {
+        if (window.location.protocol !== "file:") {
+            console.error("Failed to fetch live inventory from backend:", err);
+            showToast(`Failed to load live inventory: ${err.message || "Backend unreachable"}`, "error");
+            const tbody = document.getElementById("inventoryTableBody");
+            if (tbody) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #f87171; padding: 30px;">Failed to load live inventory from <code>${CONFIG.API_BASE_URL}</code> (${err.message || "Network error"}). Please refresh to retry.</td></tr>`;
+            }
+            renderModeBadge();
+            return;
+        }
+
         console.warn("FastAPI backend offline, loading demo inventory from localStorage.");
         const stored = localStorage.getItem("bp_tech_products");
         if (stored) {

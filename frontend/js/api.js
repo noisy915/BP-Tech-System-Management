@@ -73,12 +73,13 @@ const api = {
     // ==========================================
     // Products Endpoints
     // ==========================================
-    async getProducts({ category_id = null, condition = null, search = null, status = null } = {}) {
+    async getProducts({ category_id = null, condition = null, search = null, status = null, include_discontinued = false } = {}) {
         const params = new URLSearchParams();
         if (category_id) params.append("category_id", category_id);
         if (condition) params.append("condition", condition);
         if (search) params.append("search", search);
         if (status) params.append("status", status);
+        if (include_discontinued) params.append("include_discontinued", "true");
 
         const query = params.toString() ? `?${params.toString()}` : "";
         return this.request(`/products${query}`);
