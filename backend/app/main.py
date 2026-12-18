@@ -34,7 +34,8 @@ async def lifespan(app: FastAPI):
     # Create tables automatically
     Base.metadata.create_all(bind=engine)
 
-    # Ensure default admin exists
+    # Ensure default admin exists and seed empty database automatically on first startup
+    should_seed = False
     db = SessionLocal()
     try:
         admin = db.query(Admin).filter(Admin.username == DEFAULT_ADMIN_USERNAME).first()
@@ -46,8 +47,13 @@ async def lifespan(app: FastAPI):
             )
             db.add(admin)
             db.commit()
+        should_seed = db.query(Product).count() == 0
     finally:
         db.close()
+
+    if should_seed:
+        from app.seed_data import seed_database
+        seed_database()
 
     yield
 
