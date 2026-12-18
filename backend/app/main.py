@@ -47,7 +47,8 @@ async def lifespan(app: FastAPI):
             )
             db.add(admin)
             db.commit()
-        should_seed = db.query(Product).count() == 0
+        # Seed automatically if the database is empty or only has the legacy 11-item sample set
+        should_seed = db.query(Product).count() < 50
     finally:
         db.close()
 
